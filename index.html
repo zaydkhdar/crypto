@@ -27,14 +27,14 @@
                 <span id="hud-bank" class="value pink">0 ₡</span>
             </div>
             <div class="stat right">
-                <span class="label">STATUS</span>
-                <span id="hud-law" class="value gold">UNKNOWN</span>
+                <span class="label">THREAT LEVEL</span>
+                <span id="hud-law" class="value gold">LOCAL POLICE</span>
             </div>
         </div>
         
         <div class="heat-container">
             <div class="heat-label">
-                <span id="hud-heat-desc">NO THREAT DETECTED</span>
+                <span id="hud-heat-desc">TRACKING...</span>
                 <span id="hud-heat-text">0%</span>
             </div>
             <div class="heat-bar"><div id="hud-heat-fill"></div></div>
@@ -51,8 +51,8 @@
                 </div>
             </div>
             <div class="stats-bar">
-                <div class="s-stat"><span>Network Power:</span> <span id="stat-power" class="cyan">1x</span></div>
-                <div class="s-stat"><span>Professionalism:</span> <span id="stat-prof" class="pink">0%</span></div>
+                <div class="s-stat"><span>Click Power:</span> <span id="stat-power" class="cyan">1x</span></div>
+                <div class="s-stat"><span>Auto Income:</span> <span id="stat-auto" class="pink">0/s</span></div>
             </div>
             <div class="live-feed" id="live-feed">
                 <!-- Feed items injected here -->
@@ -61,8 +61,7 @@
 
         <!-- STORY TAB -->
         <section id="tab-story" class="tab">
-            <h2 class="section-title">SYNDICATE STORY MODE</h2>
-            <p class="section-sub">Complete contracts to build your empire.</p>
+            <h2 class="section-title">SYNDICATE CONTRACTS</h2>
             <div id="story-list" class="story-list"></div>
         </section>
 
@@ -80,14 +79,14 @@
         <!-- LEADERBOARD TAB -->
         <section id="tab-leaderboard" class="tab">
             <h2 class="section-title">GLOBAL LEADERBOARD</h2>
-            <p class="section-sub">Top 50 hackers. Watch them fall.</p>
+            <p class="section-sub">Watch the top hackers get raided.</p>
             <div id="leaderboard-list" class="lb-list"></div>
         </section>
     </main>
 
     <nav>
         <button class="nav-btn active" onclick="switchTab('main')">Terminal</button>
-        <button class="nav-btn" onclick="switchTab('story')">Story</button>
+        <button class="nav-btn" onclick="switchTab('story')">Contracts</button>
         <button class="nav-btn" onclick="switchTab('shop')">Shop</button>
         <button class="nav-btn" onclick="switchTab('leaderboard')">Ranks</button>
     </nav>
