@@ -1,20 +1,29 @@
 let state = {
     crypto: 0,
     bank: 0,
-    heat: 0,
     totalEarned: 0,
-    clicks: 0,
+    heat: 0,
+    professionalism: 0,
     clickPower: 1,
     autoIncome: 0,
-    explosionMultiplier: 1,
-    rebirths: 0,
     bankCapacity: 0,
-    inventory: { hardware: {}, software: {}, protection: {}, bank: {} }
+    inventory: { hardware: {}, software: {}, protection: {}, bank: {} },
+    storyStep: 0,
+    lawLevel: "NO THREAT"
 };
 
 let bots = [];
 let currentShopTab = 'hardware';
-let unreadEmails = 0;
+let storyMissions = [
+    { title: "Script Kiddie", desc: "Earn your first 10,000 ₡.", req: () => state.totalEarned >= 10000, reward: () => { state.crypto += 5000; addFeed("You completed the Script Kiddie contract."); } },
+    { title: "The Botnet", desc: "Buy an Auto-Script and a Botnet Controller.", req: () => (state.inventory.software['script'] > 0 && state.inventory.software['botnet'] > 0), reward: () => { state.crypto += 50000; addFeed("Syndicate promoted you. +50,000 ₡."); } },
+    { title: "Hide the Money", desc: "Unlock the Cayman Account and deposit 100,000 ₡.", req: () => (state.inventory.bank['bank1'] > 0 && state.bank >= 100000), reward: () => { state.professionalism += 10; addFeed("Professionalism increased. The cops can't track you as easily."); } },
+    { title: "The Millionaire", desc: "Reach 1,000,000 ₡ earned. The FBI is watching.", req: () => state.totalEarned >= 1000000, reward: () => { state.crypto += 250000; addFeed("FBI has flagged your IP. Heat generation is now active."); } },
+    { title: "Military Grade", desc: "Buy the Military-Grade VPN.", req: () => state.inventory.protection['vpn2'] > 0, reward: () => { state.professionalism += 25; addFeed("You are now untraceable by standard agencies."); } },
+    { title: "The CBI Threat", desc: "Reach 5,000,000 ₡ earned.", req: () => state.totalEarned >= 5000000, reward: () => { state.crypto += 1000000; addFeed("The CBI has taken over your case. Extremely high risk of raid."); } },
+    { title: "Rogue AI", desc: "Build the Rogue AI.", req: () => state.inventory.software['ai'] > 0, reward: () => { state.professionalism += 50; addFeed("Your network is self-sustaining."); } },
+    { title: "Fake Your Death", desc: "Reach 100,000,000 ₡ earned.", req: () => state.totalEarned >= 100000000, reward: () => { addFeed("You have beaten the Syndicate storyline."); } }
+];
 
 const shopData = {
     hardware: [
@@ -36,9 +45,9 @@ const shopData = {
         { id: 'vpn2', name: 'Military-Grade VPN', desc: 'Keep 75% Wallet on Raid', baseCost: 100000, scale: 1.6, type: 'vpn', val: 0.75 }
     ],
     bank: [
-        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank (Safe from raids)', baseCost: 50000, scale: 1.0, type: 'bank', val: 500000 },
-        { id: 'bank2', name: 'Swiss Vault', desc: 'Increase Bank Cap to 10M', baseCost: 500000, scale: 1.0, type: 'bank', val: 10000000 },
-        { id: 'bank3', name: 'Offshore Shell Corp', desc: 'Increase Bank Cap to 100M', baseCost: 5000000, scale: 1.0, type: 'bank', val: 100000000 }
+        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank. Safe from raids.', baseCost: 50000, scale: 1.0, type: 'bank', val: 100000 },
+        { id: 'bank2', name: 'Swiss Vault', desc: 'Increase Bank Cap to 1M', baseCost: 500000, scale: 1.0, type: 'bank', val: 1000000 },
+        { id: 'bank3', name: 'Offshore Shell', desc: 'Increase Bank Cap to 10M', baseCost: 5000000, scale: 1.0, type: 'bank', val: 10000000 }
     ]
 };
 
@@ -47,90 +56,115 @@ function init() {
     generateBots();
     updateUI();
     renderShop();
+    renderStory();
     setInterval(gameTick, 1000);
-    setInterval(randomEmailEvent, 60000); // Email every 60s
-    addLog("Mainframe connection established.");
+    setInterval(tickBots, 2000);
+    setInterval(botRaidEvent, 15000);
+    saveGame();
 }
 
-// --- FLOATING TEXT ---
+// --- FLOATING TEXT & FEED ---
 function spawnFloatText(x, y, amount) {
     const el = document.createElement('div');
     el.className = 'floating-text';
     el.innerText = `+${amount} ₡`;
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    el.style.left = `${x}px`; el.style.top = `${y}px`;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 800);
 }
 
-// --- CLICKING ---
+function addFeed(text) {
+    const feed = document.getElementById('live-feed');
+    let div = document.createElement('div');
+    div.className = 'feed-item';
+    div.innerHTML = `> ${text}`;
+    feed.prepend(div);
+    if (feed.children.length > 20) feed.lastChild.remove();
+}
+
+// --- CLICKING & LOGIC ---
 function doHack(e) {
-    let earned = Math.floor(state.clickPower * state.explosionMultiplier);
+    let earned = Math.floor(state.clickPower * (1 + state.professionalism / 100));
     state.crypto += earned;
     state.totalEarned += earned;
-    state.clicks++;
     
-    // Spawn floating text at click location
     let x = e ? e.clientX : window.innerWidth / 2;
     let y = e ? e.clientY : window.innerHeight / 2;
     spawnFloatText(x, y, earned);
 
-    // Heat Generation (Scales with how rich you are. The FBI only cares about big fish)
-    let heatReduction = calculateHeatReduction();
-    // Base heat is 0.5. Every 10,000 ₡ you earn adds 0.5 heat.
-    let heatGained = (0.5 + (state.totalEarned / 10000)) * (1 - heatReduction);
-    state.heat += heatGained;
+    // HEAT LOGIC: Only starts generating after 1M total earned
+    if (state.totalEarned > 1000000) {
+        let heatReduction = calculateHeatReduction();
+        // Base heat scales with wealth. Professionalism reduces it.
+        let baseHeat = 0.5 + (state.totalEarned / 5000000);
+        let heatGained = baseHeat * (1 - heatReduction) * (1 - (state.professionalism / 200));
+        state.heat += Math.max(0.1, heatGained);
+    }
     
     checkRaid();
+    checkStory();
     updateUI();
 }
 
-// --- GAME TICK ---
 function gameTick() {
-    let earned = Math.floor(state.autoIncome * state.explosionMultiplier);
+    let earned = Math.floor(state.autoIncome * (1 + state.professionalism / 100));
     if (earned > 0) {
         state.crypto += earned;
         state.totalEarned += earned;
         
-        let heatReduction = calculateHeatReduction();
-        state.heat += (0.2 + (state.totalEarned / 50000)) * (1 - heatReduction);
+        if (state.totalEarned > 1000000) {
+            let heatReduction = calculateHeatReduction();
+            let baseHeat = 0.2 + (state.totalEarned / 5000000);
+            state.heat += baseHeat * (1 - heatReduction) * (1 - (state.professionalism / 200));
+        }
     }
     
-    tickBots();
+    // Heat decay
+    if (state.heat > 0) state.heat -= 0.5; 
+    
     checkRaid();
+    checkStory();
     updateUI();
     saveGame();
 }
 
-// --- LEADERBOARD LOGIC ---
-function generateBots() {
-    const names = ["gh0st", "NullByte", "Zer0Day", "Cipher", "Vortex", "Neon_Raider", "D4rkw3b", "Phantom", "Overlord", "Synthetix", "Rootkit", "Kernel_Panic", "Syn4pse", "Bl4ck_H4t", "Proxy", "Daemon", "Payload", "Sn1per", "Trojan", "Worm"];
-    const baseCrypto = state.totalEarned > 0 ? state.totalEarned : 1000;
-
-    bots = names.map(name => {
-        return {
-            name: name,
-            crypto: Math.floor(Math.random() * (baseCrypto * 0.8) + (baseCrypto * 0.2)),
-            speed: Math.random() * 5 + 2 // How fast they gain crypto/sec
-        };
-    });
+function calculateHeatReduction() {
+    let reduction = 0;
+    for (let key in state.inventory.protection) {
+        let item = shopData.protection.find(p => p.id === key);
+        if (item.type === 'heat') reduction += item.val * (state.inventory.protection[key] || 0);
+    }
+    return Math.min(0.90, reduction);
 }
 
-function tickBots() {
-    bots.forEach(bot => {
-        // Bots gain crypto based on their speed and the player's multiplier
-        bot.crypto += Math.floor(bot.speed * (1 + state.explosionMultiplier));
-    });
-    renderLeaderboard();
+// --- LAW ENFORCEMENT TIERS ---
+function updateLawStatus() {
+    if (state.totalEarned >= 5000000) {
+        state.lawLevel = "CBI";
+        document.getElementById('hud-law').className = 'value';
+        document.getElementById('hud-law').style.color = 'var(--danger)';
+        document.getElementById('hud-heat-desc').innerText = "CBI TRACKING ACTIVE";
+    } else if (state.totalEarned >= 1000000) {
+        state.lawLevel = "FBI";
+        document.getElementById('hud-law').className = 'value';
+        document.getElementById('hud-law').style.color = 'var(--gold)';
+        document.getElementById('hud-heat-desc').innerText = "FBI SURVEILLANCE";
+    } else {
+        state.lawLevel = "POLICE";
+        document.getElementById('hud-law').className = 'value cyan';
+        document.getElementById('hud-heat-desc').innerText = "LOCAL POLICE ONLY";
+    }
+    document.getElementById('hud-law').innerText = state.lawLevel;
 }
 
-// --- RAID ---
+// --- RAID SYSTEM ---
 function checkRaid() {
     if (state.heat >= 100) triggerRaid();
 }
 
 function triggerRaid() {
     document.getElementById('raid-overlay').style.display = 'flex';
+    document.getElementById('raid-title').innerText = `${state.lawLevel} RAID`;
     
     let vpnProtection = 0;
     for (let key in state.inventory.protection) {
@@ -145,58 +179,116 @@ function triggerRaid() {
 
     document.getElementById('raid-text').innerHTML = `They seized all your hardware and ${lost.toLocaleString()} ₡.<br><br>Your VPN protected ${kept.toLocaleString()} ₡.<br>Your Bank is safe.`;
     
-    // Wipe stats
     state.crypto = kept;
     state.heat = 0;
     state.inventory.hardware = {};
     state.inventory.software = {};
-    state.inventory.protection = {}; // Wipe proxies & VPNs
+    state.inventory.protection = {}; 
     recalculateStats();
     
     updateUI();
     renderShop();
+    saveGame();
 }
 
 function endRaid() {
     document.getElementById('raid-overlay').style.display = 'none';
 }
 
-// --- CORE MATH ---
-function calculateHeatReduction() {
-    let reduction = 0;
-    for (let key in state.inventory.protection) {
-        let item = shopData.protection.find(p => p.id === key);
-        if (item.type === 'heat') reduction += item.val;
-    }
-    return Math.min(0.90, reduction); // Cap at 90% reduction
+// --- BOTS & LEADERBOARD ---
+function generateBots() {
+    const names = ["gh0st", "NullByte", "Zer0Day", "Cipher", "Vortex", "Neon_Raider", "D4rkw3b", "Phantom", "Overlord", "Synthetix", "Rootkit", "Kernel_Panic", "Syn4pse", "Bl4ck_H4t", "Proxy", "Daemon", "Payload", "Sn1per", "Trojan", "Worm", "Hydra", "Spectre", "Mirai", "Cobalt", "Blackout", "Glitch", "Rogue", "Viper", "Havoc", "CryptoKing", "ZeroCool", "AcidBurn", "CrashOverride", "LordNikon", "CerealKiller", "PhantomPhreak", "Joey", "Mentor", "ThePlague", "Thrax"];
+    const baseCrypto = state.totalEarned > 0 ? state.totalEarned : 1000;
+
+    bots = names.map(name => {
+        return {
+            name: name,
+            crypto: Math.floor(Math.random() * (baseCrypto * 0.5) + (baseCrypto * 0.1)),
+            speed: Math.random() * 50 + 10
+        };
+    });
 }
 
-function recalculateStats() {
-    state.clickPower = 1;
-    state.autoIncome = 0;
-    state.bankCapacity = 0;
+function tickBots() {
+    bots.forEach(bot => {
+        bot.crypto += Math.floor(bot.speed * (1 + state.totalEarned / 1000000));
+    });
+    if (document.getElementById('tab-leaderboard').classList.contains('active')) renderLeaderboard();
+}
+
+function botRaidEvent() {
+    // Pick a random top 10 bot and raid them
+    let sorted = [...bots].sort((a,b) => b.crypto - a.crypto);
+    let topBots = sorted.slice(0, 10);
+    let victim = topBots[Math.floor(Math.random() * topBots.length)];
     
-    for (let key in state.inventory.hardware) {
-        let item = shopData.hardware.find(h => h.id === key);
-        state.clickPower += item.val * state.inventory.hardware[key];
-    }
-    for (let key in state.inventory.software) {
-        let item = shopData.software.find(s => s.id === key);
-        state.autoIncome += item.val * state.inventory.software[key];
-    }
-    for (let key in state.inventory.bank) {
-        let item = shopData.bank.find(b => b.id === key);
-        if (state.inventory.bank[key] > 0) state.bankCapacity = Math.max(state.bankCapacity, item.val);
+    if (victim && victim.crypto > 10000) {
+        let lost = Math.floor(victim.crypto * 0.8);
+        victim.crypto -= lost;
+        victim.speed = Math.random() * 20 + 5; // Reset speed after raid
+        
+        let agencies = ["FBI", "CBI", "Interpol", "NSA"];
+        let agency = agencies[Math.floor(Math.random() * agencies.length)];
+        addFeed(`<span class="name">${victim.name}</span> was raided by ${agency}! Lost ${lost.toLocaleString()} ₡.`);
     }
 }
 
-// --- UI UPDATES ---
+function renderLeaderboard() {
+    const list = document.getElementById('leaderboard-list');
+    list.innerHTML = '';
+    
+    let allPlayers = [...bots, { name: "YOU", crypto: state.totalEarned, player: true }];
+    allPlayers.sort((a, b) => b.crypto - a.crypto);
+    
+    allPlayers.slice(0, 50).forEach((p, index) => {
+        let div = document.createElement('div');
+        div.className = `lb-item ${p.player ? 'player' : ''}`;
+        div.innerHTML = `
+            <div class="lb-rank">#${index + 1}</div>
+            <div class="lb-name">${p.name}</div>
+            <div class="lb-score">${Math.floor(p.crypto).toLocaleString()} ₡</div>
+        `;
+        list.appendChild(div);
+    });
+}
+
+// --- STORY MODE ---
+function renderStory() {
+    const list = document.getElementById('story-list');
+    list.innerHTML = '';
+    
+    storyMissions.forEach((m, i) => {
+        let div = document.createElement('div');
+        div.className = `story-item ${i === state.storyStep ? 'active' : i < state.storyStep ? 'completed' : ''}`;
+        
+        let status = i < state.storyStep ? "✅ COMPLETED" : i === state.storyStep ? "▶ ACTIVE CONTRACT" : "🔒 LOCKED";
+        
+        div.innerHTML = `
+            <h3>${i + 1}. ${m.title} <span style="float:right; font-size:10px;">${status}</span></h3>
+            <p>${m.desc}</p>
+            ${i === state.storyStep ? `<div class="req">In Progress...</div>` : ''}
+        `;
+        list.appendChild(div);
+    });
+}
+
+function checkStory() {
+    if (state.storyStep >= storyMissions.length) return;
+    let currentMission = storyMissions[state.storyStep];
+    
+    if (currentMission.req()) {
+        currentMission.reward();
+        state.storyStep++;
+        renderStory();
+        saveGame();
+    }
+}
+
+// --- UI & SHOP ---
 function updateUI() {
     document.getElementById('hud-crypto').innerText = `${Math.floor(state.crypto).toLocaleString()} ₡`;
     document.getElementById('hud-bank').innerText = `${Math.floor(state.bank).toLocaleString()} ₡`;
-    document.getElementById('hud-income').innerText = `${(state.autoIncome * state.explosionMultiplier).toLocaleString()}/s`;
     
-    // Heat UI
     let fill = document.getElementById('hud-heat-fill');
     fill.style.width = `${Math.min(100, state.heat)}%`;
     document.getElementById('hud-heat-text').innerText = `${Math.floor(state.heat)}%`;
@@ -205,34 +297,23 @@ function updateUI() {
     else if (state.heat > 50) fill.style.background = 'var(--gold)';
     else fill.style.background = 'var(--cyan)';
 
-    // Stats bar
-    document.getElementById('stat-clicks').innerText = state.clicks.toLocaleString();
-    document.getElementById('stat-power').innerText = `${state.clickPower * state.explosionMultiplier}x`;
-    
-    // Rank calculation
-    let myScore = state.totalEarned;
-    let rank = 1;
-    bots.forEach(b => { if (b.crypto > myScore) rank++; });
-    document.getElementById('stat-rank').innerText = `#${rank}`;
+    document.getElementById('stat-power').innerText = `${state.clickPower}x`;
+    document.getElementById('stat-prof').innerText = `${state.professionalism}%`;
 
+    updateLawStatus();
     if (document.getElementById('tab-shop').classList.contains('active')) renderShop();
 }
 
-// --- NAVIGATION ---
 function switchTab(tab) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     document.getElementById(`tab-${tab}`).classList.add('active');
     event.target.classList.add('active');
     
-    if (tab === 'inbox') {
-        unreadEmails = 0;
-        document.getElementById('inbox-badge').classList.add('hidden');
-    }
     if (tab === 'leaderboard') renderLeaderboard();
+    if (tab === 'story') renderStory();
 }
 
-// --- SHOP ---
 function switchShopTab(tab) {
     currentShopTab = tab;
     document.querySelectorAll('.s-btn').forEach(t => t.classList.remove('active'));
@@ -244,7 +325,6 @@ function renderShop() {
     const list = document.getElementById('shop-list');
     list.innerHTML = '';
     
-    // Add deposit/withdraw UI for Bank tab
     if (currentShopTab === 'bank' && state.bankCapacity > 0) {
         let controls = document.createElement('div');
         controls.style.cssText = "display:flex; gap:10px; margin-bottom:15px;";
@@ -255,8 +335,7 @@ function renderShop() {
         list.appendChild(controls);
     }
 
-    let items = shopData[currentShopTab];
-    items.forEach(item => {
+    shopData[currentShopTab].forEach(item => {
         let owned = state.inventory[currentShopTab][item.id] || 0;
         let cost = Math.floor(item.baseCost * Math.pow(item.scale, owned));
         
@@ -292,7 +371,25 @@ function buyItem(category, id) {
     }
 }
 
-// --- BANK ---
+function recalculateStats() {
+    state.clickPower = 1;
+    state.autoIncome = 0;
+    state.bankCapacity = 0;
+    
+    for (let key in state.inventory.hardware) {
+        let item = shopData.hardware.find(h => h.id === key);
+        state.clickPower += item.val * state.inventory.hardware[key];
+    }
+    for (let key in state.inventory.software) {
+        let item = shopData.software.find(s => s.id === key);
+        state.autoIncome += item.val * state.inventory.software[key];
+    }
+    for (let key in state.inventory.bank) {
+        let item = shopData.bank.find(b => b.id === key);
+        if (state.inventory.bank[key] > 0) state.bankCapacity = Math.max(state.bankCapacity, item.val);
+    }
+}
+
 function depositBank() {
     let amount = prompt(`Deposit amount (Max: ${Math.floor(state.crypto)}):`);
     if (!amount) return;
@@ -315,101 +412,10 @@ function withdrawBank() {
     }
 }
 
-// --- LEADERBOARD RENDER ---
-function renderLeaderboard() {
-    const list = document.getElementById('leaderboard-list');
-    list.innerHTML = '';
-    
-    let allPlayers = [...bots, { name: "YOU", crypto: state.totalEarned, player: true }];
-    allPlayers.sort((a, b) => b.crypto - a.crypto);
-    
-    allPlayers.slice(0, 15).forEach((p, index) => {
-        let div = document.createElement('div');
-        div.className = `lb-item ${p.player ? 'player' : ''}`;
-        div.innerHTML = `
-            <div class="lb-rank">#${index + 1}</div>
-            <div class="lb-name">${p.name}</div>
-            <div class="lb-score">${Math.floor(p.crypto).toLocaleString()} ₡</div>
-        `;
-        list.appendChild(div);
-    });
-}
-
-// --- INBOX ---
-function randomEmailEvent() {
-    unreadEmails++;
-    document.getElementById('inbox-badge').classList.remove('hidden');
-    document.getElementById('inbox-badge').innerText = unreadEmails;
-}
-
-function spawnEmail() {
-    let type = Math.random();
-    let container = document.getElementById('inbox-list');
-    let div = document.createElement('div');
-    
-    if (type < 0.4) {
-        let fine = Math.floor(state.totalEarned * 0.15) + 500;
-        div.className = 'email police';
-        div.innerHTML = `
-            <h4>FBI CYBER CRIMES</h4>
-            <p>We have traced your IP. Pay a fine of ${fine.toLocaleString()} ₡ to avoid immediate raid.</p>
-            <div class="email-actions">
-                <button class="btn-yes" onclick="payBribe(${fine}, this)">PAY ${fine.toLocaleString()} ₡</button>
-                <button class="btn-no" onclick="declineBribe(this)">IGNORE</button>
-            </div>
-        `;
-    } else if (type < 0.8) {
-        let reward = Math.floor(state.autoIncome * 60) + 1000;
-        div.className = 'email';
-        div.innerHTML = `
-            <h4>BLACK MARKET CONTRACT</h4>
-            <p>We need your botnet for a DDoS. We'll pay ${reward.toLocaleString()} ₡. It will generate heat.</p>
-            <div class="email-actions">
-                <button class="btn-yes" onclick="doCollab(${reward}, 15, this)">ACCEPT</button>
-                <button class="btn-no" onclick="this.parentElement.parentElement.remove()">DECLINE</button>
-            </div>
-        `;
-    } else {
-        div.className = 'email scam';
-        div.innerHTML = `
-            <h4>FREE CRYPTO GENERATOR</h4>
-            <p>Claim 1,000,000 ₡! Just pay 500 ₡ gas fee.</p>
-            <div class="email-actions">
-                <button class="btn-no" onclick="fallForScam(this)">CLAIM</button>
-            </div>
-        `;
-    }
-    container.prepend(div);
-}
-
-function payBribe(amount, btn) {
-    if (state.crypto >= amount) {
-        state.crypto -= amount;
-        state.heat = Math.max(0, state.heat - 100);
-        btn.parentElement.parentElement.remove();
-        updateUI();
-    } else alert("Not enough Crypto! Prepare for raid.");
-}
-
-function declineBribe(btn) {
-    state.heat = 100; checkRaid(); btn.parentElement.parentElement.remove();
-}
-
-function doCollab(reward, heat, btn) {
-    state.crypto += reward; state.totalEarned += reward; state.heat += heat;
-    btn.parentElement.parentElement.remove(); updateUI(); checkRaid();
-}
-
-function fallForScam(btn) {
-    state.crypto = Math.max(0, state.crypto - 500);
-    alert("It was a scam. You lost 500 ₡.");
-    btn.parentElement.parentElement.remove(); updateUI();
-}
-
 // --- SAVE / LOAD ---
-function saveGame() { localStorage.setItem('cyber_syndicate_v2', JSON.stringify(state)); }
+function saveGame() { localStorage.setItem('cyber_syndicate_v3', JSON.stringify(state)); }
 function loadGame() {
-    let saved = localStorage.getItem('cyber_syndicate_v2');
+    let saved = localStorage.getItem('cyber_syndicate_v3');
     if (saved) {
         state = JSON.parse(saved);
         recalculateStats();
