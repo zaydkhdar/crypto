@@ -9,29 +9,32 @@
 </head>
 <body>
     <div id="raid-overlay">
-        <h1>FBI RAID</h1>
-        <p id="raid-text">They seized your assets.</p>
-        <button onclick="endRaid()">BRIBE THEM</button>
+        <div class="raid-box">
+            <h1 id="raid-title">RAID</h1>
+            <p id="raid-text">They seized your assets.</p>
+            <button onclick="endRaid()">BRIBE THEM</button>
+        </div>
     </div>
 
     <header>
-        <div class="hud">
+        <div class="hud-top">
             <div class="stat">
                 <span class="label">WALLET</span>
-                <span id="hud-crypto" class="value">0 ₡</span>
+                <span id="hud-crypto" class="value cyan">0 ₡</span>
             </div>
             <div class="stat">
                 <span class="label">BANK (SAFE)</span>
-                <span id="hud-bank" class="value" style="color: var(--cyan);">0 ₡</span>
+                <span id="hud-bank" class="value pink">0 ₡</span>
             </div>
-            <div class="stat">
-                <span class="label">INCOME</span>
-                <span id="hud-income" class="value" style="color: var(--pink);">0/s</span>
+            <div class="stat right">
+                <span class="label">STATUS</span>
+                <span id="hud-law" class="value gold">UNKNOWN</span>
             </div>
         </div>
+        
         <div class="heat-container">
             <div class="heat-label">
-                <span>HEAT LEVEL</span>
+                <span id="hud-heat-desc">NO THREAT DETECTED</span>
                 <span id="hud-heat-text">0%</span>
             </div>
             <div class="heat-bar"><div id="hud-heat-fill"></div></div>
@@ -41,16 +44,26 @@
     <main>
         <!-- MAINFRAME TAB -->
         <section id="tab-main" class="tab active">
-            <div class="mainframe-container" id="mainframe-area">
-                <div class="mainframe" onclick="doHack(event)" id="mainframe-btn">
-                    <span class="mainframe-text">EXECUTE<br>HACK</span>
+            <div class="mainframe-container">
+                <div class="mainframe" onclick="doHack(event)">
+                    <div class="glow-ring"></div>
+                    <span class="mainframe-text">HACK<br>MAINFRAME</span>
                 </div>
             </div>
             <div class="stats-bar">
-                <div class="s-stat"><span>Clicks:</span> <span id="stat-clicks">0</span></div>
-                <div class="s-stat"><span>Power:</span> <span id="stat-power">1x</span></div>
-                <div class="s-stat"><span>Rank:</span> <span id="stat-rank">#99</span></div>
+                <div class="s-stat"><span>Network Power:</span> <span id="stat-power" class="cyan">1x</span></div>
+                <div class="s-stat"><span>Professionalism:</span> <span id="stat-prof" class="pink">0%</span></div>
             </div>
+            <div class="live-feed" id="live-feed">
+                <!-- Feed items injected here -->
+            </div>
+        </section>
+
+        <!-- STORY TAB -->
+        <section id="tab-story" class="tab">
+            <h2 class="section-title">SYNDICATE STORY MODE</h2>
+            <p class="section-sub">Complete contracts to build your empire.</p>
+            <div id="story-list" class="story-list"></div>
         </section>
 
         <!-- SHOP TAB -->
@@ -58,7 +71,7 @@
             <div class="shop-nav">
                 <button class="s-btn active" onclick="switchShopTab('hardware')">Hardware</button>
                 <button class="s-btn" onclick="switchShopTab('software')">Software</button>
-                <button class="s-btn" onclick="switchShopTab('protection')">Protection</button>
+                <button class="s-btn" onclick="switchShopTab('protection')">Security</button>
                 <button class="s-btn" onclick="switchShopTab('bank')">Bank</button>
             </div>
             <div id="shop-list" class="shop-list"></div>
@@ -66,26 +79,17 @@
 
         <!-- LEADERBOARD TAB -->
         <section id="tab-leaderboard" class="tab">
-            <h2 class="section-title">GLOBAL HACKER LEADERBOARD</h2>
-            <p class="section-sub">If you stop, they overtake you.</p>
+            <h2 class="section-title">GLOBAL LEADERBOARD</h2>
+            <p class="section-sub">Top 50 hackers. Watch them fall.</p>
             <div id="leaderboard-list" class="lb-list"></div>
-        </section>
-
-        <!-- INBOX TAB -->
-        <section id="tab-inbox" class="tab">
-            <div class="inbox-header">
-                <h2 class="section-title">ENCRYPTED INBOX</h2>
-                <button class="refresh-btn" onclick="spawnEmail()">HACK INBOX</button>
-            </div>
-            <div id="inbox-list" class="inbox-list"></div>
         </section>
     </main>
 
     <nav>
-        <button class="nav-btn active" onclick="switchTab('main')">Mainframe</button>
+        <button class="nav-btn active" onclick="switchTab('main')">Terminal</button>
+        <button class="nav-btn" onclick="switchTab('story')">Story</button>
         <button class="nav-btn" onclick="switchTab('shop')">Shop</button>
         <button class="nav-btn" onclick="switchTab('leaderboard')">Ranks</button>
-        <button class="nav-btn" onclick="switchTab('inbox')">Inbox <span id="inbox-badge" class="badge hidden">!</span></button>
     </nav>
 
     <script src="game.js"></script>
