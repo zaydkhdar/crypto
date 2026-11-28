@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Syndicate</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="raid-flash"></div>
+    
+    <header>
+        <div class="stat-group">
+            <span class="label">WALLET</span>
+            <span id="crypto-amount" class="value">0 ₡</span>
+        </div>
+        <div class="stat-group">
+            <span class="label">BANK</span>
+            <span id="bank-amount" class="value" style="color: #00ffaa;">0 ₡</span>
+        </div>
+        <div class="stat-group">
+            <span class="label">HEAT</span>
+            <div class="heat-bar"><div id="heat-fill"></div></div>
+        </div>
+    </header>
+
+    <main>
+        <!-- TERMINAL TAB -->
+        <section id="tab-terminal" class="tab active">
+            <div class="terminal-window">
+                <div class="terminal-header">
+                    <span>root@syndicate:~#</span>
+                    <span id="income-display">0 ₡/sec</span>
+                </div>
+                <div id="terminal-log" class="terminal-log"></div>
+            </div>
+            <button id="hack-btn" onclick="doHack()">EXECUTE HACK</button>
+            <div class="prestige-info" id="prestige-display">Multiplier: 1x</div>
+        </section>
+
+        <!-- SHOP TAB -->
+        <section id="tab-shop" class="tab">
+            <div class="shop-tabs">
+                <button class="shop-tab active" onclick="switchShopTab('hardware')">Hardware</button>
+                <button class="shop-tab" onclick="switchShopTab('proxies')">Proxies</button>
+                <button class="shop-tab" onclick="switchShopTab('vpns')">VPNs</button>
+                <button class="shop-tab" onclick="switchShopTab('bank')">Bank</button>
+            </div>
+            <div id="shop-list" class="shop-list">
+                <!-- Items injected by JS -->
+            </div>
+        </section>
+
+        <!-- INBOX TAB -->
+        <section id="tab-inbox" class="tab">
+            <div class="inbox-header">
+                <h2>Encrypted Inbox</h2>
+                <button onclick="generateEmail()">Refresh</button>
+            </div>
+            <div id="inbox-list" class="inbox-list">
+                <!-- Emails injected by JS -->
+            </div>
+        </section>
+
+        <!-- REBIRTH TAB -->
+        <section id="tab-rebirth" class="tab">
+            <div class="rebirth-container">
+                <h2>Fake Your Death</h2>
+                <p>Wipe all progress (Crypto, Hardware, Proxies, Bank) to gain 1 Zero-Day Exploit. Each exploit permanently doubles all future income.</p>
+                <div class="rebirth-stats">
+                    <p>Current Exploits: <span id="exploits-amount">0</span></p>
+                    <p>Next Exploit requires: 1,000,000 ₡</p>
+                </div>
+                <button id="rebirth-btn" onclick="doRebirth()" disabled>Requires 1M ₡ in Wallet</button>
+            </div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <button class="nav-btn active" onclick="switchTab('terminal')">Terminal</button>
+        <button class="nav-btn" onclick="switchTab('shop')">Shop</button>
+        <button class="nav-btn" onclick="switchTab('inbox')">Inbox <span id="unread-badge" class="badge hidden">1</span></button>
+        <button class="nav-btn" onclick="switchTab('rebirth')">Rebirth</button>
+    </nav>
+
+    <!-- Load JS at the end -->
+    <script src="game.js"></script>
+</body>
+</html>
