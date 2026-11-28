@@ -3,51 +3,61 @@ let state = {
     bank: 0,
     totalEarned: 0,
     heat: 0,
-    professionalism: 0,
     clickPower: 1,
     autoIncome: 0,
     bankCapacity: 0,
     inventory: { hardware: {}, software: {}, protection: {}, bank: {} },
     storyStep: 0,
-    lawLevel: "NO THREAT"
+    lawLevel: "LOCAL POLICE"
 };
 
 let bots = [];
 let currentShopTab = 'hardware';
-let storyMissions = [
-    { title: "Script Kiddie", desc: "Earn your first 10,000 ₡.", req: () => state.totalEarned >= 10000, reward: () => { state.crypto += 5000; addFeed("You completed the Script Kiddie contract."); } },
-    { title: "The Botnet", desc: "Buy an Auto-Script and a Botnet Controller.", req: () => (state.inventory.software['script'] > 0 && state.inventory.software['botnet'] > 0), reward: () => { state.crypto += 50000; addFeed("Syndicate promoted you. +50,000 ₡."); } },
-    { title: "Hide the Money", desc: "Unlock the Cayman Account and deposit 100,000 ₡.", req: () => (state.inventory.bank['bank1'] > 0 && state.bank >= 100000), reward: () => { state.professionalism += 10; addFeed("Professionalism increased. The cops can't track you as easily."); } },
-    { title: "The Millionaire", desc: "Reach 1,000,000 ₡ earned. The FBI is watching.", req: () => state.totalEarned >= 1000000, reward: () => { state.crypto += 250000; addFeed("FBI has flagged your IP. Heat generation is now active."); } },
-    { title: "Military Grade", desc: "Buy the Military-Grade VPN.", req: () => state.inventory.protection['vpn2'] > 0, reward: () => { state.professionalism += 25; addFeed("You are now untraceable by standard agencies."); } },
-    { title: "The CBI Threat", desc: "Reach 5,000,000 ₡ earned.", req: () => state.totalEarned >= 5000000, reward: () => { state.crypto += 1000000; addFeed("The CBI has taken over your case. Extremely high risk of raid."); } },
-    { title: "Rogue AI", desc: "Build the Rogue AI.", req: () => state.inventory.software['ai'] > 0, reward: () => { state.professionalism += 50; addFeed("Your network is self-sustaining."); } },
-    { title: "Fake Your Death", desc: "Reach 100,000,000 ₡ earned.", req: () => state.totalEarned >= 100000000, reward: () => { addFeed("You have beaten the Syndicate storyline."); } }
+let lastActionTime = Date.now();
+
+// --- LAW ENFORCEMENT TIERS ---
+const LAW_TIERS = [
+    { name: "LOCAL POLICE", threshold: 0, heatMult: 1, color: "var(--cyan)" },
+    { name: "STATE TROOPERS", threshold: 100000, heatMult: 1.5, color: "var(--cyan)" },
+    { name: "FBI", threshold: 1000000, heatMult: 2.5, color: "var(--gold)" },
+    { name: "CIA", threshold: 10000000, heatMult: 4, color: "var(--gold)" },
+    { name: "CBI", threshold: 100000000, heatMult: 6, color: "var(--danger)" },
+    { name: "INTERPOL", threshold: 1000000000, heatMult: 10, color: "var(--danger)" },
+    { name: "NSA", threshold: 10000000000, heatMult: 15, color: "var(--danger)" },
+    { name: "UN CYBER COMMAND", threshold: 100000000000, heatMult: 25, color: "#ff00ff" }
 ];
 
+// --- SCALED SHOP DATA ---
 const shopData = {
     hardware: [
-        { id: 'cpu', name: 'Overclocked CPU', desc: '+1 ₡/click', baseCost: 25, scale: 1.15, type: 'click', val: 1 },
-        { id: 'gpu', name: 'Quantum GPU', desc: '+5 ₡/click', baseCost: 250, scale: 1.18, type: 'click', val: 5 },
-        { id: 'rack', name: 'Server Rack', desc: '+50 ₡/click', baseCost: 5000, scale: 1.20, type: 'click', val: 50 },
-        { id: 'quantum', name: 'Quantum Computer', desc: '+500 ₡/click', baseCost: 100000, scale: 1.25, type: 'click', val: 500 }
+        { id: 'cpu', name: 'Overclocked CPU', desc: '+1 ₡/click', baseCost: 15, scale: 1.15, type: 'click', val: 1 },
+        { id: 'gpu', name: 'Quantum GPU', desc: '+10 ₡/click', baseCost: 150, scale: 1.18, type: 'click', val: 10 },
+        { id: 'rack', name: 'Server Rack', desc: '+100 ₡/click', baseCost: 2500, scale: 1.20, type: 'click', val: 100 },
+        { id: 'quantum', name: 'Quantum Computer', desc: '+1,500 ₡/click', baseCost: 50000, scale: 1.25, type: 'click', val: 1500 },
+        { id: 'mainframe', name: 'Sentient Mainframe', desc: '+25,000 ₡/click', baseCost: 1000000, scale: 1.30, type: 'click', val: 25000 },
+        { id: 'dyson', name: 'Dyson Sphere Node', desc: '+500,000 ₡/click', baseCost: 50000000, scale: 1.35, type: 'click', val: 500000 }
     ],
     software: [
-        { id: 'script', name: 'Auto-Script', desc: '+2 ₡/sec', baseCost: 150, scale: 1.15, type: 'auto', val: 2 },
-        { id: 'botnet', name: 'Botnet Controller', desc: '+20 ₡/sec', baseCost: 2500, scale: 1.18, type: 'auto', val: 20 },
-        { id: 'worm', name: 'Self-Replicating Worm', desc: '+250 ₡/sec', baseCost: 50000, scale: 1.20, type: 'auto', val: 250 },
-        { id: 'ai', name: 'Rogue AI', desc: '+5,000 ₡/sec', baseCost: 1000000, scale: 1.25, type: 'auto', val: 5000 }
+        { id: 'script', name: 'Auto-Script', desc: '+5 ₡/sec', baseCost: 100, scale: 1.15, type: 'auto', val: 5 },
+        { id: 'botnet', name: 'Botnet Controller', desc: '+50 ₡/sec', baseCost: 1500, scale: 1.18, type: 'auto', val: 50 },
+        { id: 'worm', name: 'Self-Replicating Worm', desc: '+750 ₡/sec', baseCost: 25000, scale: 1.20, type: 'auto', val: 750 },
+        { id: 'ai', name: 'Rogue AI', desc: '+10,000 ₡/sec', baseCost: 500000, scale: 1.25, type: 'auto', val: 10000 },
+        { id: 'skynet', name: 'Skynet Protocol', desc: '+250,000 ₡/sec', baseCost: 20000000, scale: 1.30, type: 'auto', val: 250000 },
+        { id: 'reality', name: 'Reality Hacker', desc: '+5,000,000 ₡/sec', baseCost: 1000000000, scale: 1.35, type: 'auto', val: 5000000 }
     ],
     protection: [
-        { id: 'proxy1', name: 'Residential Proxies', desc: '-10% Heat Gen', baseCost: 1000, scale: 1.5, type: 'heat', val: 0.10 },
-        { id: 'proxy2', name: 'Botnet Rotator', desc: '-30% Heat Gen', baseCost: 25000, scale: 1.6, type: 'heat', val: 0.30 },
-        { id: 'vpn1', name: 'Offshore VPN', desc: 'Keep 25% Wallet on Raid', baseCost: 5000, scale: 1.5, type: 'vpn', val: 0.25 },
-        { id: 'vpn2', name: 'Military-Grade VPN', desc: 'Keep 75% Wallet on Raid', baseCost: 100000, scale: 1.6, type: 'vpn', val: 0.75 }
+        { id: 'proxy1', name: 'Residential Proxies', desc: '-15% Heat Gen', baseCost: 1000, scale: 1.5, type: 'heat', val: 0.15 },
+        { id: 'proxy2', name: 'Botnet Rotator', desc: '-35% Heat Gen', baseCost: 25000, scale: 1.6, type: 'heat', val: 0.35 },
+        { id: 'proxy3', name: 'Tor Network Nodes', desc: '-60% Heat Gen', baseCost: 1000000, scale: 1.7, type: 'heat', val: 0.60 },
+        { id: 'vpn1', name: 'Offshore VPN', desc: 'Keep 30% Wallet on Raid', baseCost: 5000, scale: 1.5, type: 'vpn', val: 0.30 },
+        { id: 'vpn2', name: 'Military-Grade VPN', desc: 'Keep 60% Wallet on Raid', baseCost: 150000, scale: 1.6, type: 'vpn', val: 0.60 },
+        { id: 'vpn3', name: 'Black Hole Encryption', desc: 'Keep 95% Wallet on Raid', baseCost: 25000000, scale: 1.8, type: 'vpn', val: 0.95 }
     ],
     bank: [
-        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank. Safe from raids.', baseCost: 50000, scale: 1.0, type: 'bank', val: 100000 },
-        { id: 'bank2', name: 'Swiss Vault', desc: 'Increase Bank Cap to 1M', baseCost: 500000, scale: 1.0, type: 'bank', val: 1000000 },
-        { id: 'bank3', name: 'Offshore Shell', desc: 'Increase Bank Cap to 10M', baseCost: 5000000, scale: 1.0, type: 'bank', val: 10000000 }
+        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank. Cap: 500K', baseCost: 25000, scale: 1.0, type: 'bank', val: 500000 },
+        { id: 'bank2', name: 'Swiss Vault', desc: 'Cap: 10M', baseCost: 500000, scale: 1.0, type: 'bank', val: 10000000 },
+        { id: 'bank3', name: 'Offshore Shell Corp', desc: 'Cap: 100M', baseCost: 5000000, scale: 1.0, type: 'bank', val: 100000000 },
+        { id: 'bank4', name: 'Orbital Space Vault', desc: 'Cap: 1 Trillion', baseCost: 100000000, scale: 1.0, type: 'bank', val: 1000000000000 }
     ]
 };
 
@@ -59,11 +69,10 @@ function init() {
     renderStory();
     setInterval(gameTick, 1000);
     setInterval(tickBots, 2000);
-    setInterval(botRaidEvent, 15000);
-    saveGame();
+    setInterval(botRaidEvent, 10000);
+    addFeed("Connection established. Watch your heat.");
 }
 
-// --- FLOATING TEXT & FEED ---
 function spawnFloatText(x, y, amount) {
     const el = document.createElement('div');
     el.className = 'floating-text';
@@ -84,22 +93,23 @@ function addFeed(text) {
 
 // --- CLICKING & LOGIC ---
 function doHack(e) {
-    let earned = Math.floor(state.clickPower * (1 + state.professionalism / 100));
+    let earned = Math.floor(state.clickPower);
     state.crypto += earned;
     state.totalEarned += earned;
+    lastActionTime = Date.now();
     
     let x = e ? e.clientX : window.innerWidth / 2;
     let y = e ? e.clientY : window.innerHeight / 2;
     spawnFloatText(x, y, earned);
 
-    // HEAT LOGIC: Only starts generating after 1M total earned
-    if (state.totalEarned > 1000000) {
-        let heatReduction = calculateHeatReduction();
-        // Base heat scales with wealth. Professionalism reduces it.
-        let baseHeat = 0.5 + (state.totalEarned / 5000000);
-        let heatGained = baseHeat * (1 - heatReduction) * (1 - (state.professionalism / 200));
-        state.heat += Math.max(0.1, heatGained);
-    }
+    // HEAT LOGIC (Scales with current wealth and click power)
+    let heatReduction = calculateHeatReduction();
+    let currentTier = getLawTier();
+    // Base heat increases based on how powerful your click is
+    let baseHeat = (1 + (state.clickPower / 100)) * currentTier.heatMult;
+    let heatGained = baseHeat * (1 - heatReduction);
+    
+    state.heat += heatGained;
     
     checkRaid();
     checkStory();
@@ -107,25 +117,39 @@ function doHack(e) {
 }
 
 function gameTick() {
-    let earned = Math.floor(state.autoIncome * (1 + state.professionalism / 100));
+    let earned = Math.floor(state.autoIncome);
     if (earned > 0) {
         state.crypto += earned;
         state.totalEarned += earned;
         
-        if (state.totalEarned > 1000000) {
-            let heatReduction = calculateHeatReduction();
-            let baseHeat = 0.2 + (state.totalEarned / 5000000);
-            state.heat += baseHeat * (1 - heatReduction) * (1 - (state.professionalism / 200));
-        }
+        let heatReduction = calculateHeatReduction();
+        let currentTier = getLawTier();
+        let baseHeat = (0.5 + (state.autoIncome / 1000)) * currentTier.heatMult;
+        state.heat += baseHeat * (1 - heatReduction);
     }
     
-    // Heat decay
-    if (state.heat > 0) state.heat -= 0.5; 
+    // HEAT DECAY: If you stop hacking, heat drops.
+    let timeSinceAction = (Date.now() - lastActionTime) / 1000;
+    if (timeSinceAction > 2 && state.heat > 0) {
+        state.heat -= (0.5 + (state.heat * 0.01)); // Decays faster at high heat
+        if (state.heat < 0) state.heat = 0;
+    }
     
     checkRaid();
     checkStory();
     updateUI();
     saveGame();
+}
+
+function getLawTier() {
+    let current = LAW_TIERS[0];
+    for (let i = LAW_TIERS.length - 1; i >= 0; i--) {
+        if (state.totalEarned >= LAW_TIERS[i].threshold) {
+            current = LAW_TIERS[i];
+            break;
+        }
+    }
+    return current;
 }
 
 function calculateHeatReduction() {
@@ -134,27 +158,7 @@ function calculateHeatReduction() {
         let item = shopData.protection.find(p => p.id === key);
         if (item.type === 'heat') reduction += item.val * (state.inventory.protection[key] || 0);
     }
-    return Math.min(0.90, reduction);
-}
-
-// --- LAW ENFORCEMENT TIERS ---
-function updateLawStatus() {
-    if (state.totalEarned >= 5000000) {
-        state.lawLevel = "CBI";
-        document.getElementById('hud-law').className = 'value';
-        document.getElementById('hud-law').style.color = 'var(--danger)';
-        document.getElementById('hud-heat-desc').innerText = "CBI TRACKING ACTIVE";
-    } else if (state.totalEarned >= 1000000) {
-        state.lawLevel = "FBI";
-        document.getElementById('hud-law').className = 'value';
-        document.getElementById('hud-law').style.color = 'var(--gold)';
-        document.getElementById('hud-heat-desc').innerText = "FBI SURVEILLANCE";
-    } else {
-        state.lawLevel = "POLICE";
-        document.getElementById('hud-law').className = 'value cyan';
-        document.getElementById('hud-heat-desc').innerText = "LOCAL POLICE ONLY";
-    }
-    document.getElementById('hud-law').innerText = state.lawLevel;
+    return Math.min(0.95, reduction); // Cap at 95%
 }
 
 // --- RAID SYSTEM ---
@@ -163,8 +167,10 @@ function checkRaid() {
 }
 
 function triggerRaid() {
+    let tier = getLawTier();
     document.getElementById('raid-overlay').style.display = 'flex';
-    document.getElementById('raid-title').innerText = `${state.lawLevel} RAID`;
+    document.getElementById('raid-title').innerText = `${tier.name} RAID`;
+    document.getElementById('raid-title').style.color = tier.color;
     
     let vpnProtection = 0;
     for (let key in state.inventory.protection) {
@@ -177,12 +183,13 @@ function triggerRaid() {
     let lost = Math.floor(state.crypto * (1 - vpnProtection));
     let kept = state.crypto - lost;
 
-    document.getElementById('raid-text').innerHTML = `They seized all your hardware and ${lost.toLocaleString()} ₡.<br><br>Your VPN protected ${kept.toLocaleString()} ₡.<br>Your Bank is safe.`;
+    document.getElementById('raid-text').innerHTML = `The ${tier.name} seized all your hardware and ${lost.toLocaleString()} ₡.<br><br>Your Security protected ${kept.toLocaleString()} ₡.<br>Your Bank is safe.`;
     
     state.crypto = kept;
     state.heat = 0;
     state.inventory.hardware = {};
     state.inventory.software = {};
+    // They take your proxies, but if you have a high VPN, maybe you keep some? No, they take it all.
     state.inventory.protection = {}; 
     recalculateStats();
     
@@ -203,32 +210,37 @@ function generateBots() {
     bots = names.map(name => {
         return {
             name: name,
-            crypto: Math.floor(Math.random() * (baseCrypto * 0.5) + (baseCrypto * 0.1)),
-            speed: Math.random() * 50 + 10
+            crypto: Math.floor(Math.random() * (baseCrypto * 0.8) + (baseCrypto * 0.1)),
+            speed: Math.random() * 100 + 10
         };
     });
 }
 
 function tickBots() {
     bots.forEach(bot => {
-        bot.crypto += Math.floor(bot.speed * (1 + state.totalEarned / 1000000));
+        bot.crypto += Math.floor(bot.speed * (1 + state.totalEarned / 500000));
     });
     if (document.getElementById('tab-leaderboard').classList.contains('active')) renderLeaderboard();
 }
 
 function botRaidEvent() {
-    // Pick a random top 10 bot and raid them
     let sorted = [...bots].sort((a,b) => b.crypto - a.crypto);
     let topBots = sorted.slice(0, 10);
     let victim = topBots[Math.floor(Math.random() * topBots.length)];
     
     if (victim && victim.crypto > 10000) {
-        let lost = Math.floor(victim.crypto * 0.8);
+        let lost = Math.floor(victim.crypto * 0.9);
         victim.crypto -= lost;
-        victim.speed = Math.random() * 20 + 5; // Reset speed after raid
+        victim.speed = Math.random() * 50 + 5; // Reset speed after raid
         
-        let agencies = ["FBI", "CBI", "Interpol", "NSA"];
-        let agency = agencies[Math.floor(Math.random() * agencies.length)];
+        let agencies = ["FBI", "CIA", "CBI", "Interpol", "NSA", "UN Cyber Command"];
+        // Pick agency based on victim wealth
+        let agency = agencies[0];
+        if (victim.crypto > 1000000000) agency = agencies[5];
+        else if (victim.crypto > 100000000) agency = agencies[4];
+        else if (victim.crypto > 10000000) agency = agencies[3];
+        else if (victim.crypto > 1000000) agency = agencies[2];
+
         addFeed(`<span class="name">${victim.name}</span> was raided by ${agency}! Lost ${lost.toLocaleString()} ₡.`);
     }
 }
@@ -253,6 +265,17 @@ function renderLeaderboard() {
 }
 
 // --- STORY MODE ---
+let storyMissions = [
+    { title: "Script Kiddie", desc: "Earn your first 10,000 ₡.", req: () => state.totalEarned >= 10000, reward: () => { state.crypto += 5000; addFeed("Completed: Script Kiddie. +5,000 ₡"); } },
+    { title: "The Botnet", desc: "Buy an Auto-Script and a Botnet Controller.", req: () => (state.inventory.software['script'] > 0 && state.inventory.software['botnet'] > 0), reward: () => { state.crypto += 50000; addFeed("Completed: The Botnet. +50,000 ₡"); } },
+    { title: "Hide the Money", desc: "Unlock the Cayman Account and deposit 100,000 ₡.", req: () => (state.inventory.bank['bank1'] > 0 && state.bank >= 100000), reward: () => { state.crypto += 250000; addFeed("Completed: Hide the Money. +250,000 ₡"); } },
+    { title: "The Millionaire", desc: "Reach 1,000,000 ₡ earned. The FBI is watching.", req: () => state.totalEarned >= 1000000, reward: () => { state.crypto += 500000; addFeed("Completed: The Millionaire. +500,000 ₡"); } },
+    { title: "Military Grade", desc: "Buy the Military-Grade VPN.", req: () => state.inventory.protection['vpn2'] > 0, reward: () => { state.crypto += 2000000; addFeed("Completed: Military Grade. +2,000,000 ₡"); } },
+    { title: "The CBI Threat", desc: "Reach 100,000,000 ₡ earned.", req: () => state.totalEarned >= 100000000, reward: () => { state.crypto += 50000000; addFeed("Completed: The CBI Threat. +50,000,000 ₡"); } },
+    { title: "Rogue AI", desc: "Build the Rogue AI.", req: () => state.inventory.software['ai'] > 0, reward: () => { state.crypto += 10000000; addFeed("Completed: Rogue AI. +10,000,000 ₡"); } },
+    { title: "God Mode", desc: "Reach 1,000,000,000 ₡ earned.", req: () => state.totalEarned >= 1000000000, reward: () => { addFeed("You have beaten the Syndicate storyline."); } }
+];
+
 function renderStory() {
     const list = document.getElementById('story-list');
     list.innerHTML = '';
@@ -260,13 +283,10 @@ function renderStory() {
     storyMissions.forEach((m, i) => {
         let div = document.createElement('div');
         div.className = `story-item ${i === state.storyStep ? 'active' : i < state.storyStep ? 'completed' : ''}`;
-        
-        let status = i < state.storyStep ? "✅ COMPLETED" : i === state.storyStep ? "▶ ACTIVE CONTRACT" : "🔒 LOCKED";
-        
+        let status = i < state.storyStep ? "✅ COMPLETED" : i === state.storyStep ? "▶ ACTIVE" : "🔒 LOCKED";
         div.innerHTML = `
             <h3>${i + 1}. ${m.title} <span style="float:right; font-size:10px;">${status}</span></h3>
             <p>${m.desc}</p>
-            ${i === state.storyStep ? `<div class="req">In Progress...</div>` : ''}
         `;
         list.appendChild(div);
     });
@@ -275,7 +295,6 @@ function renderStory() {
 function checkStory() {
     if (state.storyStep >= storyMissions.length) return;
     let currentMission = storyMissions[state.storyStep];
-    
     if (currentMission.req()) {
         currentMission.reward();
         state.storyStep++;
@@ -297,10 +316,14 @@ function updateUI() {
     else if (state.heat > 50) fill.style.background = 'var(--gold)';
     else fill.style.background = 'var(--cyan)';
 
-    document.getElementById('stat-power').innerText = `${state.clickPower}x`;
-    document.getElementById('stat-prof').innerText = `${state.professionalism}%`;
+    let tier = getLawTier();
+    let lawEl = document.getElementById('hud-law');
+    lawEl.innerText = tier.name;
+    lawEl.style.color = tier.color;
+    
+    document.getElementById('stat-power').innerText = `${state.clickPower.toLocaleString()}x`;
+    document.getElementById('stat-auto').innerText = `${state.autoIncome.toLocaleString()}/s`;
 
-    updateLawStatus();
     if (document.getElementById('tab-shop').classList.contains('active')) renderShop();
 }
 
@@ -413,9 +436,9 @@ function withdrawBank() {
 }
 
 // --- SAVE / LOAD ---
-function saveGame() { localStorage.setItem('cyber_syndicate_v3', JSON.stringify(state)); }
+function saveGame() { localStorage.setItem('cyber_syndicate_v4', JSON.stringify(state)); }
 function loadGame() {
-    let saved = localStorage.getItem('cyber_syndicate_v3');
+    let saved = localStorage.getItem('cyber_syndicate_v4');
     if (saved) {
         state = JSON.parse(saved);
         recalculateStats();
