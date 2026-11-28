@@ -1,178 +1,241 @@
-// --- GAME STATE ---
 let state = {
     crypto: 0,
     bank: 0,
     heat: 0,
+    totalEarned: 0,
+    clicks: 0,
     clickPower: 1,
     autoIncome: 0,
-    explosionMultiplier: 1, // Rebirth multiplier
+    explosionMultiplier: 1,
     rebirths: 0,
     bankCapacity: 0,
-    inventory: {
-        hardware: {},
-        proxies: {}, // Reduces heat generation
-        vpns: {},    // Protects wallet on raid
-        bank: {}
-    }
+    inventory: { hardware: {}, software: {}, protection: {}, bank: {} }
 };
 
-// --- SHOP DATABASE ---
-const shopData = {
-    hardware: [
-        { id: 'cpu', name: 'Dual-Core CPU', desc: '+1 ₡/click', baseCost: 15, scale: 1.15, type: 'click', val: 1 },
-        { id: 'gpu', name: 'Quantum GPU', desc: '+5 ₡/click', baseCost: 150, scale: 1.15, type: 'click', val: 5 },
-        { id: 'script', name: 'Auto-Script', desc: '+1 ₡/sec', baseCost: 100, scale: 1.20, type: 'auto', val: 1 },
-        { id: 'server', name: 'Botnet Server', desc: '+10 ₡/sec', baseCost: 1500, scale: 1.20, type: 'auto', val: 10 },
-        { id: 'mainframe', name: 'Mainframe', desc: '+100 ₡/sec', baseCost: 20000, scale: 1.20, type: 'auto', val: 100 },
-        { id: 'ai', name: 'Sentient AI', desc: '+1,000 ₡/sec', baseCost: 250000, scale: 1.20, type: 'auto', val: 1000 }
-    ],
-    proxies: [
-        { id: 'proxy1', name: 'Datacenter Proxy', desc: '-5% Heat generation', baseCost: 500, scale: 1.30, type: 'heat', val: 0.05 },
-        { id: 'proxy2', name: 'Residential Proxy', desc: '-15% Heat generation', baseCost: 5000, scale: 1.30, type: 'heat', val: 0.15 },
-        { id: 'proxy3', name: 'Rotating Proxy', desc: '-30% Heat generation', baseCost: 50000, scale: 1.30, type: 'heat', val: 0.30 },
-        { id: 'proxy4', name: 'Dark Web Node', desc: '-50% Heat generation', baseCost: 500000, scale: 1.30, type: 'heat', val: 0.50 }
-    ],
-    vpns: [
-        { id: 'vpn1', name: 'Free VPN', desc: 'Keep 10% of Wallet on Raid', baseCost: 1000, scale: 1.5, type: 'vpn', val: 0.10 },
-        { id: 'vpn2', name: 'Premium VPN', desc: 'Keep 25% of Wallet on Raid', baseCost: 10000, scale: 1.5, type: 'vpn', val: 0.25 },
-        { id: 'vpn3', name: 'Military VPN', desc: 'Keep 50% of Wallet on Raid', baseCost: 100000, scale: 1.5, type: 'vpn', val: 0.50 },
-        { id: 'vpn4', name: 'Quantum VPN', desc: 'Keep 90% of Wallet on Raid', baseCost: 1000000, scale: 1.5, type: 'vpn', val: 0.90 }
-    ],
-    bank: [
-        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank. Safe from raids.', baseCost: 25000, scale: 1.0, type: 'bank', val: 100000 },
-        { id: 'bank2', name: 'Swiss Vault', desc: 'Increases Bank Cap to 1M', baseCost: 150000, scale: 1.0, type: 'bank', val: 1000000 },
-        { id: 'bank3', name: 'Offshore Shell', desc: 'Increases Bank Cap to 10M', baseCost: 1000000, scale: 1.0, type: 'bank', val: 10000000 }
-    ]
-};
-
+let bots = [];
 let currentShopTab = 'hardware';
 let unreadEmails = 0;
 
-// --- INITIALIZATION ---
+const shopData = {
+    hardware: [
+        { id: 'cpu', name: 'Overclocked CPU', desc: '+1 ₡/click', baseCost: 25, scale: 1.15, type: 'click', val: 1 },
+        { id: 'gpu', name: 'Quantum GPU', desc: '+5 ₡/click', baseCost: 250, scale: 1.18, type: 'click', val: 5 },
+        { id: 'rack', name: 'Server Rack', desc: '+50 ₡/click', baseCost: 5000, scale: 1.20, type: 'click', val: 50 },
+        { id: 'quantum', name: 'Quantum Computer', desc: '+500 ₡/click', baseCost: 100000, scale: 1.25, type: 'click', val: 500 }
+    ],
+    software: [
+        { id: 'script', name: 'Auto-Script', desc: '+2 ₡/sec', baseCost: 150, scale: 1.15, type: 'auto', val: 2 },
+        { id: 'botnet', name: 'Botnet Controller', desc: '+20 ₡/sec', baseCost: 2500, scale: 1.18, type: 'auto', val: 20 },
+        { id: 'worm', name: 'Self-Replicating Worm', desc: '+250 ₡/sec', baseCost: 50000, scale: 1.20, type: 'auto', val: 250 },
+        { id: 'ai', name: 'Rogue AI', desc: '+5,000 ₡/sec', baseCost: 1000000, scale: 1.25, type: 'auto', val: 5000 }
+    ],
+    protection: [
+        { id: 'proxy1', name: 'Residential Proxies', desc: '-10% Heat Gen', baseCost: 1000, scale: 1.5, type: 'heat', val: 0.10 },
+        { id: 'proxy2', name: 'Botnet Rotator', desc: '-30% Heat Gen', baseCost: 25000, scale: 1.6, type: 'heat', val: 0.30 },
+        { id: 'vpn1', name: 'Offshore VPN', desc: 'Keep 25% Wallet on Raid', baseCost: 5000, scale: 1.5, type: 'vpn', val: 0.25 },
+        { id: 'vpn2', name: 'Military-Grade VPN', desc: 'Keep 75% Wallet on Raid', baseCost: 100000, scale: 1.6, type: 'vpn', val: 0.75 }
+    ],
+    bank: [
+        { id: 'bank1', name: 'Cayman Account', desc: 'Unlocks Bank (Safe from raids)', baseCost: 50000, scale: 1.0, type: 'bank', val: 500000 },
+        { id: 'bank2', name: 'Swiss Vault', desc: 'Increase Bank Cap to 10M', baseCost: 500000, scale: 1.0, type: 'bank', val: 10000000 },
+        { id: 'bank3', name: 'Offshore Shell Corp', desc: 'Increase Bank Cap to 100M', baseCost: 5000000, scale: 1.0, type: 'bank', val: 100000000 }
+    ]
+};
+
 function init() {
     loadGame();
+    generateBots();
     updateUI();
     renderShop();
-    setInterval(gameTick, 1000); // Main game loop
-    setInterval(randomEmailEvent, 45000); // Email every 45 seconds
-    addLog("Connection established. Welcome to the Syndicate.", "success");
+    setInterval(gameTick, 1000);
+    setInterval(randomEmailEvent, 60000); // Email every 60s
+    addLog("Mainframe connection established.");
 }
 
-// --- CORE GAME LOOP ---
-function doHack() {
-    let earned = state.clickPower * state.explosionMultiplier;
+// --- FLOATING TEXT ---
+function spawnFloatText(x, y, amount) {
+    const el = document.createElement('div');
+    el.className = 'floating-text';
+    el.innerText = `+${amount} ₡`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+}
+
+// --- CLICKING ---
+function doHack(e) {
+    let earned = Math.floor(state.clickPower * state.explosionMultiplier);
     state.crypto += earned;
+    state.totalEarned += earned;
+    state.clicks++;
     
-    // Heat calculation based on proxies
+    // Spawn floating text at click location
+    let x = e ? e.clientX : window.innerWidth / 2;
+    let y = e ? e.clientY : window.innerHeight / 2;
+    spawnFloatText(x, y, earned);
+
+    // Heat Generation (Scales with how rich you are. The FBI only cares about big fish)
     let heatReduction = calculateHeatReduction();
-    let heatGained = 1 * (1 - heatReduction);
+    // Base heat is 0.5. Every 10,000 ₡ you earn adds 0.5 heat.
+    let heatGained = (0.5 + (state.totalEarned / 10000)) * (1 - heatReduction);
     state.heat += heatGained;
     
-    // Random log flavor
-    if(Math.random() > 0.8) addLog(`> Bypassing firewall... [OK] +${earned.toFixed(0)} ₡`, "success");
-    
     checkRaid();
     updateUI();
-    saveGame();
 }
 
+// --- GAME TICK ---
 function gameTick() {
-    // 1. Add Auto Income
-    let earned = state.autoIncome * state.explosionMultiplier;
-    state.crypto += earned;
-    
-    // 2. Add Auto Heat (Slower than clicking)
+    let earned = Math.floor(state.autoIncome * state.explosionMultiplier);
     if (earned > 0) {
+        state.crypto += earned;
+        state.totalEarned += earned;
+        
         let heatReduction = calculateHeatReduction();
-        state.heat += 0.1 * (1 - heatReduction);
+        state.heat += (0.2 + (state.totalEarned / 50000)) * (1 - heatReduction);
     }
     
+    tickBots();
     checkRaid();
     updateUI();
     saveGame();
 }
 
-function calculateHeatReduction() {
-    let reduction = 0;
-    for (let key in state.inventory.proxies) {
-        let item = shopData.proxies.find(p => p.id === key);
-        reduction += item.val * state.inventory.proxies[key];
-    }
-    return Math.min(0.95, reduction); // Cap at 95%
+// --- LEADERBOARD LOGIC ---
+function generateBots() {
+    const names = ["gh0st", "NullByte", "Zer0Day", "Cipher", "Vortex", "Neon_Raider", "D4rkw3b", "Phantom", "Overlord", "Synthetix", "Rootkit", "Kernel_Panic", "Syn4pse", "Bl4ck_H4t", "Proxy", "Daemon", "Payload", "Sn1per", "Trojan", "Worm"];
+    const baseCrypto = state.totalEarned > 0 ? state.totalEarned : 1000;
+
+    bots = names.map(name => {
+        return {
+            name: name,
+            crypto: Math.floor(Math.random() * (baseCrypto * 0.8) + (baseCrypto * 0.2)),
+            speed: Math.random() * 5 + 2 // How fast they gain crypto/sec
+        };
+    });
 }
 
-// --- THE RAID MECHANIC ---
+function tickBots() {
+    bots.forEach(bot => {
+        // Bots gain crypto based on their speed and the player's multiplier
+        bot.crypto += Math.floor(bot.speed * (1 + state.explosionMultiplier));
+    });
+    renderLeaderboard();
+}
+
+// --- RAID ---
 function checkRaid() {
-    if (state.heat >= 100) {
-        triggerRaid();
-    }
+    if (state.heat >= 100) triggerRaid();
 }
 
 function triggerRaid() {
-    document.getElementById('raid-flash').classList.add('active');
-    addLog("!!! FBI RAID IN PROGRESS !!!", "error");
+    document.getElementById('raid-overlay').style.display = 'flex';
     
-    // Calculate VPN protection
     let vpnProtection = 0;
-    for (let key in state.inventory.vpns) {
-        let item = shopData.vpns.find(v => v.id === key);
-        if (item && state.inventory.vpns[key] > 0) {
-            vpnProtection = Math.max(vpnProtection, item.val); // Take highest VPN
+    for (let key in state.inventory.protection) {
+        let item = shopData.protection.find(v => v.id === key);
+        if (item.type === 'vpn' && state.inventory.protection[key] > 0) {
+            vpnProtection = Math.max(vpnProtection, item.val);
         }
     }
+
+    let lost = Math.floor(state.crypto * (1 - vpnProtection));
+    let kept = state.crypto - lost;
+
+    document.getElementById('raid-text').innerHTML = `They seized all your hardware and ${lost.toLocaleString()} ₡.<br><br>Your VPN protected ${kept.toLocaleString()} ₡.<br>Your Bank is safe.`;
     
-    let lostCrypto = state.crypto * (1 - vpnProtection);
-    let keptCrypto = state.crypto * vpnProtection;
+    // Wipe stats
+    state.crypto = kept;
+    state.heat = 0;
+    state.inventory.hardware = {};
+    state.inventory.software = {};
+    state.inventory.protection = {}; // Wipe proxies & VPNs
+    recalculateStats();
     
-    setTimeout(() => {
-        document.getElementById('raid-flash').classList.remove('active');
-        
-        // Reset Stats
-        state.crypto = keptCrypto; // Only keep what VPN saved
-        state.heat = 0;
-        
-        // Wipe Hardware, Proxies, VPNs
-        state.inventory.hardware = {};
-        state.inventory.proxies = {};
-        state.inventory.vpns = {};
-        
-        // Recalculate stats based on empty hardware
-        recalculateStats();
-        
-        alert(`BUSTED! You lost all hardware, proxies, and ${lostCrypto.toFixed(0)} ₡. You kept ${keptCrypto.toFixed(0)} ₡ (VPN) and your Bank.`);
-        updateUI();
-        renderShop();
-        saveGame();
-    }, 3000);
+    updateUI();
+    renderShop();
 }
 
-// --- RECALCULATION ---
+function endRaid() {
+    document.getElementById('raid-overlay').style.display = 'none';
+}
+
+// --- CORE MATH ---
+function calculateHeatReduction() {
+    let reduction = 0;
+    for (let key in state.inventory.protection) {
+        let item = shopData.protection.find(p => p.id === key);
+        if (item.type === 'heat') reduction += item.val;
+    }
+    return Math.min(0.90, reduction); // Cap at 90% reduction
+}
+
 function recalculateStats() {
     state.clickPower = 1;
     state.autoIncome = 0;
     state.bankCapacity = 0;
     
-    // Hardware
     for (let key in state.inventory.hardware) {
         let item = shopData.hardware.find(h => h.id === key);
-        let count = state.inventory.hardware[key];
-        if (item.type === 'click') state.clickPower += item.val * count;
-        if (item.type === 'auto') state.autoIncome += item.val * count;
+        state.clickPower += item.val * state.inventory.hardware[key];
     }
-    
-    // Bank Cap
+    for (let key in state.inventory.software) {
+        let item = shopData.software.find(s => s.id === key);
+        state.autoIncome += item.val * state.inventory.software[key];
+    }
     for (let key in state.inventory.bank) {
         let item = shopData.bank.find(b => b.id === key);
-        if (state.inventory.bank[key] > 0) {
-            state.bankCapacity = Math.max(state.bankCapacity, item.val);
-        }
+        if (state.inventory.bank[key] > 0) state.bankCapacity = Math.max(state.bankCapacity, item.val);
     }
 }
 
-// --- SHOP LOGIC ---
+// --- UI UPDATES ---
+function updateUI() {
+    document.getElementById('hud-crypto').innerText = `${Math.floor(state.crypto).toLocaleString()} ₡`;
+    document.getElementById('hud-bank').innerText = `${Math.floor(state.bank).toLocaleString()} ₡`;
+    document.getElementById('hud-income').innerText = `${(state.autoIncome * state.explosionMultiplier).toLocaleString()}/s`;
+    
+    // Heat UI
+    let fill = document.getElementById('hud-heat-fill');
+    fill.style.width = `${Math.min(100, state.heat)}%`;
+    document.getElementById('hud-heat-text').innerText = `${Math.floor(state.heat)}%`;
+    
+    if (state.heat > 80) fill.style.background = 'var(--danger)';
+    else if (state.heat > 50) fill.style.background = 'var(--gold)';
+    else fill.style.background = 'var(--cyan)';
+
+    // Stats bar
+    document.getElementById('stat-clicks').innerText = state.clicks.toLocaleString();
+    document.getElementById('stat-power').innerText = `${state.clickPower * state.explosionMultiplier}x`;
+    
+    // Rank calculation
+    let myScore = state.totalEarned;
+    let rank = 1;
+    bots.forEach(b => { if (b.crypto > myScore) rank++; });
+    document.getElementById('stat-rank').innerText = `#${rank}`;
+
+    if (document.getElementById('tab-shop').classList.contains('active')) renderShop();
+}
+
+// --- NAVIGATION ---
+function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    event.target.classList.add('active');
+    
+    if (tab === 'inbox') {
+        unreadEmails = 0;
+        document.getElementById('inbox-badge').classList.add('hidden');
+    }
+    if (tab === 'leaderboard') renderLeaderboard();
+}
+
+// --- SHOP ---
 function switchShopTab(tab) {
     currentShopTab = tab;
-    document.querySelectorAll('.shop-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.s-btn').forEach(t => t.classList.remove('active'));
     event.target.classList.add('active');
     renderShop();
 }
@@ -181,21 +244,30 @@ function renderShop() {
     const list = document.getElementById('shop-list');
     list.innerHTML = '';
     
+    // Add deposit/withdraw UI for Bank tab
+    if (currentShopTab === 'bank' && state.bankCapacity > 0) {
+        let controls = document.createElement('div');
+        controls.style.cssText = "display:flex; gap:10px; margin-bottom:15px;";
+        controls.innerHTML = `
+            <button class="buy-btn" style="flex:1; border-color: var(--cyan);" onclick="depositBank()">DEPOSIT</button>
+            <button class="buy-btn" style="flex:1; border-color: var(--gold); color: var(--gold);" onclick="withdrawBank()">WITHDRAW</button>
+        `;
+        list.appendChild(controls);
+    }
+
     let items = shopData[currentShopTab];
-    
     items.forEach(item => {
         let owned = state.inventory[currentShopTab][item.id] || 0;
         let cost = Math.floor(item.baseCost * Math.pow(item.scale, owned));
         
-        // Hide bank upgrades if you don't have the base bank
         if (currentShopTab === 'bank' && item.id !== 'bank1' && !state.inventory.bank['bank1']) return;
         if (currentShopTab === 'bank' && item.id === 'bank1' && owned > 0) return;
 
         let div = document.createElement('div');
-        div.className = 'shop-item';
+        div.className = 'item';
         div.innerHTML = `
-            <div class="shop-item-info">
-                <h3>${item.name} ${owned > 0 ? `(x${owned})` : ''}</h3>
+            <div class="item-info">
+                <h3>${item.name} ${owned > 0 ? `<span style="color:var(--pink)">(x${owned})</span>` : ''}</h3>
                 <p>${item.desc}</p>
             </div>
             <button class="buy-btn" onclick="buyItem('${currentShopTab}', '${item.id}')" ${state.crypto < cost ? 'disabled' : ''}>
@@ -213,42 +285,29 @@ function buyItem(category, id) {
     
     if (state.crypto >= cost) {
         state.crypto -= cost;
-        
-        if (category === 'bank' && id === 'bank1') {
-            state.inventory.bank[id] = 1;
-        } else if (category === 'bank') {
-            // Upgrade existing bank
-            state.inventory.bank[id] = 1;
-        } else {
-            state.inventory[category][id] = owned + 1;
-        }
-        
+        state.inventory[category][id] = (category === 'bank') ? 1 : owned + 1;
         recalculateStats();
         updateUI();
-        renderShop();
         saveGame();
     }
 }
 
-// --- BANK LOGIC ---
+// --- BANK ---
 function depositBank() {
-    if (state.bankCapacity === 0) return;
-    let amount = prompt(`How much to deposit? (Max: ${Math.min(state.crypto, state.bankCapacity - state.bank)} ₡)`);
+    let amount = prompt(`Deposit amount (Max: ${Math.floor(state.crypto)}):`);
     if (!amount) return;
-    amount = parseInt(amount);
+    amount = Math.floor(Number(amount));
     if (amount > 0 && amount <= state.crypto && state.bank + amount <= state.bankCapacity) {
         state.crypto -= amount;
         state.bank += amount;
         updateUI(); saveGame();
-    } else {
-        alert("Invalid amount or exceeds Bank Capacity.");
-    }
+    } else alert("Invalid or exceeds capacity.");
 }
 
 function withdrawBank() {
-    let amount = prompt(`How much to withdraw? (Max: ${state.bank} ₡)`);
+    let amount = prompt(`Withdraw amount (Max: ${Math.floor(state.bank)}):`);
     if (!amount) return;
-    amount = parseInt(amount);
+    amount = Math.floor(Number(amount));
     if (amount > 0 && amount <= state.bank) {
         state.bank -= amount;
         state.crypto += amount;
@@ -256,51 +315,67 @@ function withdrawBank() {
     }
 }
 
-// --- INBOX LOGIC ---
-function randomEmailEvent() {
-    unreadEmails++;
-    document.getElementById('unread-badge').classList.remove('hidden');
-    document.getElementById('unread-badge').innerText = unreadEmails;
-    generateEmail();
+// --- LEADERBOARD RENDER ---
+function renderLeaderboard() {
+    const list = document.getElementById('leaderboard-list');
+    list.innerHTML = '';
+    
+    let allPlayers = [...bots, { name: "YOU", crypto: state.totalEarned, player: true }];
+    allPlayers.sort((a, b) => b.crypto - a.crypto);
+    
+    allPlayers.slice(0, 15).forEach((p, index) => {
+        let div = document.createElement('div');
+        div.className = `lb-item ${p.player ? 'player' : ''}`;
+        div.innerHTML = `
+            <div class="lb-rank">#${index + 1}</div>
+            <div class="lb-name">${p.name}</div>
+            <div class="lb-score">${Math.floor(p.crypto).toLocaleString()} ₡</div>
+        `;
+        list.appendChild(div);
+    });
 }
 
-function generateEmail() {
+// --- INBOX ---
+function randomEmailEvent() {
+    unreadEmails++;
+    document.getElementById('inbox-badge').classList.remove('hidden');
+    document.getElementById('inbox-badge').innerText = unreadEmails;
+}
+
+function spawnEmail() {
     let type = Math.random();
     let container = document.getElementById('inbox-list');
     let div = document.createElement('div');
     
     if (type < 0.4) {
-        // Police Warning
-        let fine = Math.floor(state.crypto * 0.2) + 500;
+        let fine = Math.floor(state.totalEarned * 0.15) + 500;
         div.className = 'email police';
         div.innerHTML = `
-            <h4>FROM: cyber_crimes@fbi.gov</h4>
+            <h4>FBI CYBER CRIMES</h4>
             <p>We have traced your IP. Pay a fine of ${fine.toLocaleString()} ₡ to avoid immediate raid.</p>
             <div class="email-actions">
-                <button class="btn-accept" onclick="payBribe(${fine}, this)">PAY FINE</button>
-                <button class="btn-decline" onclick="declineBribe(this)">IGNORE (Risky)</button>
+                <button class="btn-yes" onclick="payBribe(${fine}, this)">PAY ${fine.toLocaleString()} ₡</button>
+                <button class="btn-no" onclick="declineBribe(this)">IGNORE</button>
             </div>
         `;
     } else if (type < 0.8) {
-        // Collab
-        let reward = Math.floor(state.autoIncome * 30) + 1000;
-        div.className = 'email collab';
+        let reward = Math.floor(state.autoIncome * 60) + 1000;
+        div.className = 'email';
         div.innerHTML = `
-            <h4>FROM: darkweb_broker@onion</h4>
-            <p>We need your botnet for a DDoS attack. We will pay you ${reward.toLocaleString()} ₡. It will generate heat.</p>
+            <h4>BLACK MARKET CONTRACT</h4>
+            <p>We need your botnet for a DDoS. We'll pay ${reward.toLocaleString()} ₡. It will generate heat.</p>
             <div class="email-actions">
-                <button class="btn-accept" onclick="doCollab(${reward}, 15, this)">ACCEPT</button>
-                <button class="btn-decline" onclick="this.parentElement.parentElement.remove()">DECLINE</button>
+                <button class="btn-yes" onclick="doCollab(${reward}, 15, this)">ACCEPT</button>
+                <button class="btn-no" onclick="this.parentElement.parentElement.remove()">DECLINE</button>
             </div>
         `;
     } else {
-        // Spam Scam
-        div.className = 'email';
+        div.className = 'email scam';
         div.innerHTML = `
-            <h4>FROM: prince_abubu@scam.com</h4>
-            <p>You won 1,000,000 ₡! Click here to claim your prize!</p>
+            <h4>FREE CRYPTO GENERATOR</h4>
+            <p>Claim 1,000,000 ₡! Just pay 500 ₡ gas fee.</p>
             <div class="email-actions">
-                <button class="btn-decline" onclick="fallForScam(this)">CLAIM PRIZE</button>
+                <button class="btn-no" onclick="fallForScam(this)">CLAIM</button>
             </div>
         `;
     }
@@ -310,138 +385,35 @@ function generateEmail() {
 function payBribe(amount, btn) {
     if (state.crypto >= amount) {
         state.crypto -= amount;
-        state.heat = Math.max(0, state.heat - 50);
+        state.heat = Math.max(0, state.heat - 100);
         btn.parentElement.parentElement.remove();
         updateUI();
-    } else {
-        alert("Not enough Crypto to pay! Prepare for raid.");
-    }
+    } else alert("Not enough Crypto! Prepare for raid.");
 }
 
 function declineBribe(btn) {
-    state.heat = 100; // Trigger raid
-    btn.parentElement.parentElement.remove();
-    checkRaid();
+    state.heat = 100; checkRaid(); btn.parentElement.parentElement.remove();
 }
 
 function doCollab(reward, heat, btn) {
-    state.crypto += reward;
-    state.heat += heat;
-    btn.parentElement.parentElement.remove();
-    updateUI();
-    checkRaid();
+    state.crypto += reward; state.totalEarned += reward; state.heat += heat;
+    btn.parentElement.parentElement.remove(); updateUI(); checkRaid();
 }
 
 function fallForScam(btn) {
     state.crypto = Math.max(0, state.crypto - 500);
-    state.heat += 5;
-    alert("It was a scam. You lost 500 ₡ and gained Heat.");
-    btn.parentElement.parentElement.remove();
-    updateUI();
-}
-
-// --- REBIRTH LOGIC ---
-function doRebirth() {
-    if (state.crypto >= 1000000) {
-        if(!confirm("Are you sure? You will lose EVERYTHING except your Exploits.")) return;
-        
-        state.rebirths++;
-        state.crypto = 0;
-        state.bank = 0;
-        state.heat = 0;
-        state.inventory = { hardware: {}, proxies: {}, vpns: {}, bank: {} };
-        state.explosionMultiplier = 1 + state.rebirths; // +100% per rebirth
-        
-        recalculateStats();
-        updateUI();
-        renderShop();
-        saveGame();
-        alert(`Faked your death! You now have ${state.rebirths} Zero-Day Exploits. Multiplier: ${state.explosionMultiplier}x`);
-    }
-}
-
-// --- UI UPDATES ---
-function updateUI() {
-    document.getElementById('crypto-amount').innerText = `${state.crypto.toLocaleString(undefined, {maximumFractionDigits: 0})} ₡`;
-    document.getElementById('bank-amount').innerText = `${state.bank.toLocaleString()} ₡`;
-    document.getElementById('income-display').innerText = `${(state.autoIncome * state.explosionMultiplier).toLocaleString()} ₡/sec`;
-    document.getElementById('prestige-display').innerText = `Zero-Days: ${state.rebirths} | Multiplier: ${state.explosionMultiplier}x`;
-    
-    // Heat Bar
-    let heatFill = document.getElementById('heat-fill');
-    heatFill.style.width = `${Math.min(100, state.heat)}%`;
-    if (state.heat > 80) heatFill.style.background = 'var(--danger)';
-    else if (state.heat > 50) heatFill.style.background = 'var(--warning)';
-    else heatFill.style.background = 'var(--text-main)';
-    
-    // Rebirth button
-    let rebirthBtn = document.getElementById('rebirth-btn');
-    rebirthBtn.disabled = state.crypto < 1000000;
-    
-    // Update Bank tab UI with Deposit/Withdraw buttons
-    let bankList = document.getElementById('shop-list');
-    if (currentShopTab === 'bank' && state.bankCapacity > 0) {
-        let bankControls = document.getElementById('bank-controls');
-        if (!bankControls) {
-            bankControls = document.createElement('div');
-            bankControls.id = 'bank-controls';
-            bankControls.style.cssText = "display:flex; gap:10px; margin-bottom:15px;";
-            bankControls.innerHTML = `
-                <button class="buy-btn" style="flex:1" onclick="depositBank()">DEPOSIT TO VAULT</button>
-                <button class="buy-btn" style="flex:1" onclick="withdrawBank()">WITHDRAW</button>
-            `;
-            bankList.prepend(bankControls);
-        }
-    } else {
-        let bankControls = document.getElementById('bank-controls');
-        if (bankControls) bankControls.remove();
-    }
-    
-    // Re-render shop buttons for affordability
-    if(document.getElementById('tab-shop').classList.contains('active')){
-         renderShop();
-    }
-}
-
-function addLog(text, type = "") {
-    let log = document.getElementById('terminal-log');
-    let div = document.createElement('div');
-    div.className = `log-line ${type}`;
-    div.innerText = text;
-    log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
-}
-
-// --- NAVIGATION ---
-function switchTab(tab) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    
-    document.getElementById(`tab-${tab}`).classList.add('active');
-    event.target.classList.add('active');
-    
-    if (tab === 'inbox') {
-        unreadEmails = 0;
-        document.getElementById('unread-badge').classList.add('hidden');
-    }
+    alert("It was a scam. You lost 500 ₡.");
+    btn.parentElement.parentElement.remove(); updateUI();
 }
 
 // --- SAVE / LOAD ---
-function saveGame() {
-    localStorage.setItem('cyber_syndicate_save', JSON.stringify(state));
-}
-
+function saveGame() { localStorage.setItem('cyber_syndicate_v2', JSON.stringify(state)); }
 function loadGame() {
-    let saved = localStorage.getItem('cyber_syndicate_save');
+    let saved = localStorage.getItem('cyber_syndicate_v2');
     if (saved) {
         state = JSON.parse(saved);
-        // Fill in missing inventory categories if updating the game later
-        if(!state.inventory.proxies) state.inventory.proxies = {};
-        if(!state.inventory.vpns) state.inventory.vpns = {};
-        if(!state.inventory.bank) state.inventory.bank = {};
         recalculateStats();
     }
 }
 
-// Start the game
 init();
