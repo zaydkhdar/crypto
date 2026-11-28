@@ -193,6 +193,7 @@ function getLawTier() {
 
 // --- ADS SYSTEM ---
 function watchAd() {
+    window.open("https://arwf.org/4/19f75ca2f23adeb51976ee9cf091d542", "_blank");
     let adOverlay = document.getElementById('ad-overlay');
     let timerEl = document.getElementById('ad-timer');
     adOverlay.style.display = 'flex';
