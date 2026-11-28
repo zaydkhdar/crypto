@@ -8,6 +8,17 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen">
+        <div class="login-box">
+            <h1>CYBER SYNDICATE</h1>
+            <p>Enter your alias to access the mainframe.</p>
+            <input type="text" id="username-input" placeholder="Enter Alias..." maxlength="15">
+            <button onclick="login()">ACCESS TERMINAL</button>
+        </div>
+    </div>
+
+    <!-- RAID OVERLAY -->
     <div id="raid-overlay">
         <div class="raid-box">
             <h1 id="raid-title">RAID</h1>
@@ -16,10 +27,18 @@
         </div>
     </div>
 
+    <!-- AD OVERLAY -->
+    <div id="ad-overlay">
+        <div class="ad-box">
+            <h2>SPONSORED MESSAGE</h2>
+            <div class="ad-content">Playing Ad... <span id="ad-timer">5</span>s</div>
+        </div>
+    </div>
+
     <header>
         <div class="hud-top">
             <div class="stat">
-                <span class="label">WALLET</span>
+                <span class="label" id="user-display">ALIAS</span>
                 <span id="hud-crypto" class="value cyan">0 ₡</span>
             </div>
             <div class="stat">
@@ -39,6 +58,7 @@
             </div>
             <div class="heat-bar"><div id="hud-heat-fill"></div></div>
         </div>
+        <div id="buff-indicator" class="hidden">2X INCOME ACTIVE</div>
     </header>
 
     <main>
@@ -50,19 +70,24 @@
                     <span class="mainframe-text">HACK<br>MAINFRAME</span>
                 </div>
             </div>
+            
+            <div class="action-row">
+                <button class="ad-btn" onclick="watchAd()">▶ WATCH AD FOR 2X INCOME</button>
+            </div>
+
             <div class="stats-bar">
-                <div class="s-stat"><span>Click Power:</span> <span id="stat-power" class="cyan">1x</span></div>
+                <div class="s-stat"><span>Click Power:</span> <span id="stat-power" class="cyan">10x</span></div>
                 <div class="s-stat"><span>Auto Income:</span> <span id="stat-auto" class="pink">0/s</span></div>
             </div>
-            <div class="live-feed" id="live-feed">
-                <!-- Feed items injected here -->
-            </div>
-        </section>
 
-        <!-- STORY TAB -->
-        <section id="tab-story" class="tab">
-            <h2 class="section-title">SYNDICATE CONTRACTS</h2>
-            <div id="story-list" class="story-list"></div>
+            <!-- AD BANNER PLACEHOLDER -->
+            <div class="ad-banner">
+                <span>Ad Space (728x90)</span>
+            </div>
+
+            <div class="live-feed" id="live-feed">
+                <div class="feed-item">> Welcome to the Syndicate. Click to earn.</div>
+            </div>
         </section>
 
         <!-- SHOP TAB -->
@@ -76,21 +101,33 @@
             <div id="shop-list" class="shop-list"></div>
         </section>
 
+        <!-- ONLINE TAB -->
+        <section id="tab-online" class="tab">
+            <div class="coming-soon-container">
+                <h2>GLOBAL NETWORK</h2>
+                <div class="lock-icon">🔒</div>
+                <h3>COMING SOON</h3>
+                <p>Trade crypto with other players, form syndicates, and execute global raids.</p>
+            </div>
+        </section>
+
         <!-- LEADERBOARD TAB -->
         <section id="tab-leaderboard" class="tab">
-            <h2 class="section-title">GLOBAL LEADERBOARD</h2>
-            <p class="section-sub">Watch the top hackers get raided.</p>
+            <div class="lb-header">
+                <h2 class="section-title">GLOBAL LEADERBOARD</h2>
+                <button class="logout-btn" onclick="logout()">LOGOUT</button>
+            </div>
             <div id="leaderboard-list" class="lb-list"></div>
         </section>
     </main>
 
     <nav>
         <button class="nav-btn active" onclick="switchTab('main')">Terminal</button>
-        <button class="nav-btn" onclick="switchTab('story')">Contracts</button>
         <button class="nav-btn" onclick="switchTab('shop')">Shop</button>
         <button class="nav-btn" onclick="switchTab('leaderboard')">Ranks</button>
+        <button class="nav-btn" onclick="switchTab('online')">Online</button>
     </nav>
 
     <script src="game.js"></script>
 </body>
-</html>
+    </html>
